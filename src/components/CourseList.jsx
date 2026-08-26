@@ -6,11 +6,9 @@ function CourseList({ courses, onToggleStatus, onDelete }) {
       {courses.map((course) => (
         <CourseCard
           key={course.id}
-          name={course.name}
-          instructor={course.instructor}
-          status={course.status}
-          onToggleStatus={() => onToggleStatus(course.id)}
-          onDelete={() => onDelete(course.id)}
+          course={course}
+          onToggleStatus={onToggleStatus}
+          onDelete={onDelete}
         />
       ))}
     </div>

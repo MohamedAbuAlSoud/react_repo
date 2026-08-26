@@ -1,17 +1,18 @@
-function CourseCard({ name, instructor, status, onToggleStatus, onDelete }) {
+function CourseCard({ course, onToggleStatus, onDelete }) {
   return (
     <div className="course-card">
-      <h2>{name}</h2>
-      <p><strong>Instructor:</strong> {instructor}</p>
+      <h2>{course.name}</h2>
+      <p><strong>Instructor:</strong> {course.instructor}</p>
+      <p><strong>Credit Hours:</strong> {course.hours}</p>
       <p>
         <strong>Status:</strong>{" "}
-        <span className={`status ${status.toLowerCase()}`}>{status}</span>
+        <span className={`status ${course.status.toLowerCase()}`}>{course.status}</span>
       </p>
       <div className="card-actions">
-        <button onClick={onToggleStatus}>
-          Mark as {status === "Active" ? "Completed" : "Active"}
+        <button onClick={() => onToggleStatus(course)}>
+          Mark as {course.status === "Active" ? "Completed" : "Active"}
         </button>
-        <button className="btn-delete" onClick={onDelete}>
+        <button className="btn-delete" onClick={() => onDelete(course.id)}>
           Delete
         </button>
       </div>

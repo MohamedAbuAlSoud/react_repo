@@ -2,47 +2,75 @@ import { useState, useEffect } from "react";
 import Header from "./components/Header";
 import CourseList from "./components/CourseList";
 import AddCourseForm from "./components/AddCourseForm";
+import { getCourses, createCourse, updateCourse, deleteCourse } from "./services/api";
 import "./App.css";
 
-const initialCourses = [
-  { id: 1, name: "Artificial Intelligence", instructor: "Instructor 1", status: "Active" },
-  { id: 2, name: "Machine Learning", instructor: "Instructor 2", status: "Active" },
-  { id: 3, name: "Web Development", instructor: "Instructor 3", status: "Completed" },
-  { id: 4, name: "Data Structures", instructor: "Instructor 4", status: "Active" },
-];
-
 function App() {
-  const [courses, setCourses] = useState(() => {
-    const saved = localStorage.getItem("my_courses");
-    return saved ? JSON.parse(saved) : initialCourses;
-  });
-
+  const [courses, setCourses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [showCourses, setShowCourses] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
 
+  // Fetch Courses from FastAPI Backend
+  const loadCourses = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getCourses();
+      setCourses(data);
+    } catch (err) {
+      setError(err.message || "Unable to reach backend server.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    localStorage.setItem("my_courses", JSON.stringify(courses));
-  }, [courses]);
+    loadCourses();
+  }, []);
 
-  const handleToggleStatus = (id) => {
-    setCourses(
-      courses.map((course) =>
-        course.id === id
-          ? { ...course, status: course.status === "Active" ? "Completed" : "Active" }
-          : course
-      )
-    );
+  // 1. Create Course (POST)
+  const handleAddCourse = async (newCourseData) => {
+    try {
+      setError(null);
+      const savedCourse = await createCourse(newCourseData);
+      setCourses((prev) => [savedCourse, ...prev]);
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
-  const handleDeleteCourse = (id) => {
-    setCourses(courses.filter((course) => course.id !== id));
+  // 2. Toggle Status (PUT)
+  const handleToggleStatus = async (course) => {
+    const updatedData = {
+      ...course,
+      status: course.status === "Active" ? "Completed" : "Active",
+    };
+    try {
+      setError(null);
+      const res = await updateCourse(course.id, updatedData);
+      setCourses((prev) =>
+        prev.map((c) => (c.id === course.id ? res : c))
+      );
+    } catch (err) {
+      setError("Failed to update status.");
+    }
   };
 
-  const handleAddCourse = (newCourse) => {
-    setCourses([newCourse, ...courses]);
+  // 3. Delete Course (DELETE)
+  const handleDeleteCourse = async (id) => {
+    try {
+      setError(null);
+      await deleteCourse(id);
+      setCourses((prev) => prev.filter((c) => c.id !== id));
+    } catch (err) {
+      setError("Failed to delete course.");
+    }
   };
 
+  // Filtered list
   const filteredCourses = courses.filter((course) => {
     const matchesSearch = course.name.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === "All" || course.status === filterStatus;
@@ -54,6 +82,13 @@ function App() {
       <Header totalCourses={courses.length} />
 
       <AddCourseForm onAddCourse={handleAddCourse} />
+
+      {error && (
+        <div className="error-banner">
+          <p>⚠️ {error}</p>
+          <button onClick={loadCourses}>Retry</button>
+        </div>
+      )}
 
       <div className="controls">
         <input
@@ -79,13 +114,19 @@ function App() {
         </button>
       </div>
 
-      {showCourses && (
-        <CourseList
-          courses={filteredCourses}
-          onToggleStatus={handleToggleStatus}
-          onDelete={handleDeleteCourse}
-        />
-      )}
+      {loading ? (
+        <div className="loading-state">Loading courses from backend...</div>
+      ) : showCourses ? (
+        filteredCourses.length > 0 ? (
+          <CourseList
+            courses={filteredCourses}
+            onToggleStatus={handleToggleStatus}
+            onDelete={handleDeleteCourse}
+          />
+        ) : (
+          <p className="no-courses">No courses found matching your criteria.</p>
+        )
+      ) : null}
     </div>
   );
 }
